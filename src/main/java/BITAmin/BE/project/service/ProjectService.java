@@ -12,7 +12,9 @@ import BITAmin.BE.project.enums.Award;
 import BITAmin.BE.project.repository.ProjectRepository;
 import BITAmin.BE.global.config.CacheConfig;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
+import BITAmin.BE.global.util.CdnUrls;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -24,9 +26,11 @@ import java.util.List;
 public class ProjectService {
     private final ProjectRepository projectRepository;
     private final GenericService<Project, ProjectInfoDto> service;
+    private final CdnUrls cdnUrls;
 
-    public ProjectService(ProjectRepository projectRepository) {
+    public ProjectService(ProjectRepository projectRepository, CdnUrls cdnUrls) {
         this.projectRepository = projectRepository;
+        this.cdnUrls = cdnUrls;
         this.service = new GenericService<>(projectRepository);
     }
 
@@ -52,13 +56,15 @@ public class ProjectService {
     public ProjectDetail getCertainProject(Long projectId){
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new CustomException(ErrorCode.DB_NOT_FOUND));
-        return ProjectDetail.fromEntity(project);
+        ProjectDetail d = ProjectDetail.fromEntity(project);
+        return new ProjectDetail(d.projectId(), d.title(), d.category(), d.description(), d.cohort(), d.period(),
+                d.award(), d.member(), d.startDate(), d.endDate(), cdnUrls.rewrite(d.ppt()), cdnUrls.rewrite(d.thumbnail()));
     }
     @Transactional(readOnly = true)
     public ProjectPpt getProjectPpt(Long projectId){
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new CustomException(ErrorCode.DB_NOT_FOUND));
-        return new ProjectPpt(project.getPpt());
+        return new ProjectPpt(cdnUrls.rewrite(project.getPpt()));
     }
     @Transactional
     @CacheEvict(cacheNames = CacheConfig.PROJECT_LIST, allEntries = true)
@@ -100,14 +106,25 @@ public class ProjectService {
     @Transactional(readOnly = true)
     @Cacheable(CacheConfig.PROJECT_LIST)
     public List<ProjectThumbnail> getAllProjects() {
+        return loadAllProjects();
+    }
+
+    /** 캐시를 새 값으로 채웁니다(ListCacheWarmer가 주기적으로 호출). */
+    @Transactional(readOnly = true)
+    @CachePut(cacheNames = CacheConfig.PROJECT_LIST, key = "T(org.springframework.cache.interceptor.SimpleKey).EMPTY")
+    public List<ProjectThumbnail> refreshAllProjects() {
+        return loadAllProjects();
+    }
+
+    private List<ProjectThumbnail> loadAllProjects() {
         List<Project> projects = projectRepository.findAll(Sort.by(Sort.Direction.DESC, "projectId"));
 
         // Entity → DTO 변환
         return projects.stream()
                 .map(project -> new ProjectThumbnail(
                         project.getProjectId(),
-                        project.getThumbnail(),
-                        project.getPpt(),
+                        cdnUrls.rewrite(project.getThumbnail()),
+                        cdnUrls.rewrite(project.getPpt()),
                         project.getTitle(),
                         project.getCohort() == null
                                 ? List.of()

@@ -19,6 +19,8 @@ import java.util.Optional;
 public final class ImageResizer {
 
     public static final int THUMBNAIL_MAX_WIDTH = 600;
+    /** 멤버 소개 화면 프로필은 80px 원형 → 3배 화면까지 선명하게 240px. */
+    public static final int PROFILE_MAX_WIDTH = 240;
 
     private ImageResizer() {
     }

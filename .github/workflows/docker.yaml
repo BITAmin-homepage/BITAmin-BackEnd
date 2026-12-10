@@ -74,6 +74,8 @@ jobs:
               -v /home/ubuntu/application.properties:/config/application.properties \
               -e SPRING_CONFIG_LOCATION=file:/config/application.properties \
               -e SPRING_JPA_OPEN_IN_VIEW=false \
+              -e CDN_BASE_URL=https://d3j41vfux0gbtt.cloudfront.net \
+              -e IMAGE_BACKFILL_ENABLED=true \
               ${{ secrets.DOCKER_USERNAME }}/be-app:latest
 
             # 새 이미지로 바뀌며 생긴 이전 이미지 정리
