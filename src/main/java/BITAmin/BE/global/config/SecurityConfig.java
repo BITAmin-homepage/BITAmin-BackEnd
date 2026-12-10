@@ -25,6 +25,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // 브라우저 직접 업로드용 주소 발급·완료 처리는 로그인한 사용자만
+                        .requestMatchers("/api/project/upload-url", "/api/project/upload-complete").authenticated()
                         .requestMatchers("/api/auth/register","/api/auth/login", "/api/members/all",
                         "/api/project/**",
                         "/swagger-ui/**",

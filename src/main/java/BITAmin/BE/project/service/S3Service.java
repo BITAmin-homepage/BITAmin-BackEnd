@@ -14,8 +14,13 @@ import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.*;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.time.Duration;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 @Slf4j
@@ -29,6 +34,9 @@ public class S3Service {
     @Value("${cloud.aws.s3.bucket}")
     private String bucketName;
     private final S3Client s3Client;
+    private final S3Presigner s3Presigner;
+
+    static final Duration PRESIGN_TTL = Duration.ofMinutes(10);
 
 
     public String uploadFile(MultipartFile file, String folder) {
@@ -57,7 +65,7 @@ public class S3Service {
         }
     }
 
-    private void putBytes(String key, byte[] bytes, String contentType) {
+    void putBytes(String key, byte[] bytes, String contentType) {
         s3Client.putObject(PutObjectRequest.builder()
                         .bucket(bucketName)
                         .key(key)
@@ -67,7 +75,7 @@ public class S3Service {
                 RequestBody.fromBytes(bytes));
     }
 
-    private String toUrl(String key) {
+    public String toUrl(String key) {
         return "https://" + bucketName + ".s3.amazonaws.com/" + key;
     }
 
@@ -123,5 +131,50 @@ public class S3Service {
         } catch (Exception e) {
             throw new CustomException(ErrorCode.FILE_UPLOAD_FAILED);
         }
+    }
+
+    /** 브라우저가 이 키로 직접 PUT 할 수 있는 주소. 크기·Content-Type·Cache-Control이 서명에 들어갑니다. */
+    public String presignPut(String key, String contentType, long size) {
+        PutObjectRequest put = PutObjectRequest.builder()
+                .bucket(bucketName)
+                .key(key)
+                .contentType(contentType)
+                .contentLength(size)
+                .cacheControl(CACHE_CONTROL)
+                .build();
+        return s3Presigner.presignPutObject(PutObjectPresignRequest.builder()
+                        .signatureDuration(PRESIGN_TTL)
+                        .putObjectRequest(put)
+                        .build())
+                .url()
+                .toString();
+    }
+
+    public Map<String, String> presignHeaders(String contentType) {
+        return Map.of("Content-Type", contentType, "Cache-Control", CACHE_CONTROL);
+    }
+
+    /** 객체 크기(바이트). 없으면 FILE_UPLOAD_FAILED. */
+    public long objectSize(String key) {
+        try {
+            return s3Client.headObject(HeadObjectRequest.builder().bucket(bucketName).key(key).build())
+                    .contentLength();
+        } catch (Exception e) {
+            throw new CustomException(ErrorCode.FILE_UPLOAD_FAILED);
+        }
+    }
+
+    public byte[] downloadBytes(String key) {
+        return s3Client.getObjectAsBytes(GetObjectRequest.builder().bucket(bucketName).key(key).build())
+                .asByteArray();
+    }
+
+    public void downloadToFile(String key, File target) throws java.io.IOException {
+        Files.deleteIfExists(target.toPath());
+        s3Client.getObject(GetObjectRequest.builder().bucket(bucketName).key(key).build(), target.toPath());
+    }
+
+    public void deleteObject(String key) {
+        s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucketName).key(key).build());
     }
 }
