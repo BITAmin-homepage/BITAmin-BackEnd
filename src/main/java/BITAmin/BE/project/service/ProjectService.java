@@ -81,6 +81,22 @@ public class ProjectService {
 
         projectRepository.save(project);
     }
+    /**
+     * 프로젝트 PPT가 아직 {@code expectedUrl}일 때만 {@code newUrl}로 바꿉니다.
+     * 압축하는 동안 사용자가 다른 파일을 올렸으면 바꾸지 않습니다.
+     */
+    @Transactional
+    @CacheEvict(cacheNames = CacheConfig.PROJECT_LIST, allEntries = true)
+    public boolean replacePptIfUnchanged(Long projectId, String expectedUrl, String newUrl) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new CustomException(ErrorCode.DB_NOT_FOUND));
+        if (!expectedUrl.equals(project.getPpt())) {
+            return false;
+        }
+        project.setPpt(newUrl);
+        return true;
+    }
+
     @Transactional(readOnly = true)
     @Cacheable(CacheConfig.PROJECT_LIST)
     public List<ProjectThumbnail> getAllProjects() {

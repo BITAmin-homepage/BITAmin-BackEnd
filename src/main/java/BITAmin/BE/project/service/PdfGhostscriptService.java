@@ -25,6 +25,9 @@ public class PdfGhostscriptService {
 
     private static final long GS_TIMEOUT_SEC = 300L;
 
+    /** gs 위치는 한 번만 찾고 재사용합니다. 못 찾으면 빈 문자열로 기억합니다. */
+    private volatile String ghostscriptPath;
+
     /**
      * PDF가 {@code maxBytes}보다 크면 /ebook → 필요 시 /screen 순으로 재압축을 시도합니다.
      */
@@ -33,7 +36,7 @@ public class PdfGhostscriptService {
             return pdf;
         }
 
-        String gs = resolveGhostscriptPath();
+        String gs = ghostscriptPath();
         if (gs == null) {
             log.warn("Ghostscript(gs)를 찾지 못해 PDF 추가 압축을 건너뜁니다. size={} bytes", pdf.length());
             return pdf;
@@ -63,6 +66,16 @@ public class PdfGhostscriptService {
         }
 
         return current;
+    }
+
+    private String ghostscriptPath() {
+        String cached = ghostscriptPath;
+        if (cached == null) {
+            String found = resolveGhostscriptPath();
+            cached = found == null ? "" : found;
+            ghostscriptPath = cached;
+        }
+        return cached.isEmpty() ? null : cached;
     }
 
     private static String resolveGhostscriptPath() {
