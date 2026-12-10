@@ -14,7 +14,7 @@ public class AsyncConfig {
     public static final String PDF_EXECUTOR = "pdfCompressionExecutor";
 
     /**
-     * Ghostscript는 메모리를 많이 써서 한 번에 하나씩만 돌립니다(서버 메모리 512MB).
+     * Ghostscript는 메모리를 많이 써서 한 번에 하나씩만 돌립니다.
      * 대기가 꽉 차면 압축을 건너뛰고 원본을 그대로 둡니다.
      */
     @Bean(name = PDF_EXECUTOR)

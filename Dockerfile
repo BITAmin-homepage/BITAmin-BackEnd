@@ -6,7 +6,7 @@ RUN apt-get update && \
 ARG JAR_FILE=build/libs/*.jar
 COPY ${JAR_FILE} app.jar
 
-# 메모리 512MB 서버(t3.nano)용 JVM 설정
+# 메모리가 작은 서버용 JVM 설정
 # - SerialGC: GC 스레드·자료구조가 가장 작음
 # - TieredStopAtLevel=1: 가벼운 C1 컴파일러만 사용(메모리 절약, 시작 빠름)
 # - 코드 캐시·스레드 스택 상한 축소
