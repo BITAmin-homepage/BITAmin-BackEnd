@@ -73,4 +73,28 @@ class S3ServiceTest {
         assertThat(url).containsPattern("X-Amz-SignedHeaders=[^&]*content-length");
         assertThat(url).containsPattern("X-Amz-SignedHeaders=[^&]*content-type");
     }
+
+    @Test
+    void profileUpload_isResizedTo240() throws Exception {
+        BufferedImage img = new BufferedImage(2000, 2000, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(img, "png", bytes);
+        MockMultipartFile file = new MockMultipartFile("file", "me.png", "image/png", bytes.toByteArray());
+
+        String url = service.uploadProfileImage(file, 9L);
+
+        ArgumentCaptor<RequestBody> body = ArgumentCaptor.forClass(RequestBody.class);
+        verify(s3).putObject(any(PutObjectRequest.class), body.capture());
+        BufferedImage stored = ImageIO.read(body.getValue().contentStreamProvider().newStream());
+        assertThat(stored.getWidth()).isEqualTo(240);
+        assertThat(url).startsWith("https://bucket.s3.amazonaws.com/profile/9/");
+    }
+
+    @Test
+    void keyOf_acceptsBothUrlForms_rejectsOthers() {
+        assertThat(service.keyOf("https://bucket.s3.amazonaws.com/profile/1/a.png")).isEqualTo("profile/1/a.png");
+        assertThat(service.keyOf("https://bucket.s3.ap-northeast-2.amazonaws.com/pdf/b.pdf")).isEqualTo("pdf/b.pdf");
+        assertThat(service.keyOf("https://cdn.example.net/x.png")).isNull();
+        assertThat(service.keyOf(null)).isNull();
+    }
 }

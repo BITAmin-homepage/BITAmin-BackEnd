@@ -26,7 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /** 공개 목록 API 캐시가 걸리고, 수정 API에서 비워지는지 확인합니다. */
-@SpringJUnitConfig({CacheConfig.class, MemberService.class, ProjectService.class})
+@SpringJUnitConfig({CacheConfig.class, MemberService.class, ProjectService.class, BITAmin.BE.global.util.CdnUrls.class})
 class ListCacheTest {
 
     @Autowired MemberService memberService;
@@ -73,5 +73,18 @@ class ListCacheTest {
 
         projectService.getAllProjects();
         verify(projectRepository, times(2)).findAll(any(Sort.class));
+    }
+
+    @Test
+    void refresh_replacesCachedValue_soReadsNeverHitDb() {
+        memberService.refreshMemberIntro();
+        projectService.refreshAllProjects();
+        clearInvocations(memberRepository, projectRepository);
+
+        memberService.getMemberIntroduce();
+        projectService.getAllProjects();
+
+        verify(memberRepository, never()).findIntroByStatus(any());
+        verify(projectRepository, never()).findAll(any(Sort.class));
     }
 }

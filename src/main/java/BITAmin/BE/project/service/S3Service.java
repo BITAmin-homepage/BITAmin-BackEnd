@@ -65,7 +65,7 @@ public class S3Service {
         }
     }
 
-    void putBytes(String key, byte[] bytes, String contentType) {
+    public void putBytes(String key, byte[] bytes, String contentType) {
         s3Client.putObject(PutObjectRequest.builder()
                         .bucket(bucketName)
                         .key(key)
@@ -79,10 +79,31 @@ public class S3Service {
         return "https://" + bucketName + ".s3.amazonaws.com/" + key;
     }
 
+    /** 이 버킷의 S3 주소에서 키를 꺼냅니다. 다른 주소면 null. */
+    public String keyOf(String url) {
+        if (url == null) {
+            return null;
+        }
+        for (String prefix : new String[]{
+                "https://" + bucketName + ".s3.amazonaws.com/",
+                "https://" + bucketName + ".s3.ap-northeast-2.amazonaws.com/"}) {
+            if (url.startsWith(prefix) && url.length() > prefix.length()) {
+                return url.substring(prefix.length());
+            }
+        }
+        return null;
+    }
+
     public String uploadProfileImage(MultipartFile file, Long memberId) {
         try {
             String folder = "profile/" + memberId;
             String fileName = folder + "/" + UUID.randomUUID() + "-" + file.getOriginalFilename();
+            Optional<ImageResizer.Resized> resized =
+                    ImageResizer.shrinkToWidth(file.getBytes(), ImageResizer.PROFILE_MAX_WIDTH);
+            if (resized.isPresent()) {
+                putBytes(fileName, resized.get().bytes(), "image/" + resized.get().formatName());
+                return toUrl(fileName);
+            }
             PutObjectRequest request = PutObjectRequest.builder()
                     .bucket(bucketName)
                     .key(fileName)

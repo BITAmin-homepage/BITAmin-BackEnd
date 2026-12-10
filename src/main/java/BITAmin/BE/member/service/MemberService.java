@@ -6,6 +6,8 @@ import BITAmin.BE.project.entity.Project;
 import BITAmin.BE.project.service.S3Service;
 import BITAmin.BE.global.config.CacheConfig;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
+import BITAmin.BE.global.util.CdnUrls;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.transaction.annotation.Transactional;
 import BITAmin.BE.global.exception.CustomException;
@@ -30,6 +32,7 @@ public class MemberService {
     private final AgedMemberRepository agedMemberRepository;
     private final RedisClient redisClient;
     private final S3Service s3Service;
+    private final CdnUrls cdnUrls;
 
     public MemberInfoDto getMemberInfo(Long memberId){
         Member member = memberRepository.findByMemberId(memberId)
@@ -38,13 +41,25 @@ public class MemberService {
     }
     @Cacheable(CacheConfig.MEMBER_INTRO)
     public List<MemberIntro> getMemberIntroduce() {
+        return loadMemberIntro();
+    }
+
+    /** 캐시를 새 값으로 채웁니다(ListCacheWarmer가 주기적으로 호출). 키는 getMemberIntroduce()와 같은 빈 키. */
+    @CachePut(cacheNames = CacheConfig.MEMBER_INTRO, key = "T(org.springframework.cache.interceptor.SimpleKey).EMPTY")
+    public List<MemberIntro> refreshMemberIntro() {
+        return loadMemberIntro();
+    }
+
+    private List<MemberIntro> loadMemberIntro() {
         List<MemberIntro> normal = memberRepository.findIntroByStatus(Status.APPROVED);
         List<MemberIntro> aged = agedMemberRepository.findAllIntro();
 
         List<MemberIntro> all = new ArrayList<>(normal.size() + aged.size());
         all.addAll(normal);
         all.addAll(aged);
-        return List.copyOf(all);
+        return all.stream()
+                .map(m -> new MemberIntro(m.cohort(), m.name(), m.link1(), m.link2(), m.depart(), cdnUrls.rewrite(m.image())))
+                .toList();
     }
     @Transactional
     @CacheEvict(cacheNames = CacheConfig.MEMBER_INTRO, allEntries = true)
