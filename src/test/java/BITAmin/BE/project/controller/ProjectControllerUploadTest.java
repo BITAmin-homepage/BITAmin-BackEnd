@@ -27,8 +27,9 @@ class ProjectControllerUploadTest {
     private final S3Service s3 = mock(S3Service.class);
     private final ProjectService projectService = mock(ProjectService.class);
     private final PdfGhostscriptService gs = mock(PdfGhostscriptService.class);
+    private final ProjectRepository projectRepository = mock(ProjectRepository.class);
     private final MockMvc mvc = MockMvcBuilders
-            .standaloneSetup(new ProjectController(s3, projectService, mock(ProjectRepository.class), gs,
+            .standaloneSetup(new ProjectController(s3, projectService, projectRepository, gs,
                     mock(DirectUploadService.class)))
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
@@ -76,5 +77,21 @@ class ProjectControllerUploadTest {
 
     private static MockMultipartFile pdf(int size) {
         return new MockMultipartFile("file", "a.pdf", "application/pdf", new byte[size]);
+    }
+
+    @Test
+    void delete_byProjectId_skipsTitleLookup() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/project").param("projectId", "5"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        verify(projectService).deleteProjectWithFiles(5L);
+        verify(projectRepository, never()).findIdByTitle(any());
+    }
+
+    @Test
+    void delete_byTitle_stillWorksForOldFrontend() throws Exception {
+        when(projectRepository.findIdByTitle("t")).thenReturn(java.util.Optional.of(9L));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/project").param("projectTitle", "t"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        verify(projectService).deleteProjectWithFiles(9L);
     }
 }

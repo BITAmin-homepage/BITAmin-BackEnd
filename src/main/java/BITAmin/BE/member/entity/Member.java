@@ -6,7 +6,11 @@ import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
-@Table(indexes = @Index(name = "idx_member_status", columnList = "status"))
+@Table(indexes = {
+        @Index(name = "idx_member_status", columnList = "status"),
+        @Index(name = "idx_member_email", columnList = "email"),
+        @Index(name = "idx_member_username", columnList = "username")
+})
 @Getter
 @Builder
 @Setter

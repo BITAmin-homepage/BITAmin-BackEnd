@@ -16,21 +16,25 @@ import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
 import BITAmin.BE.global.util.CdnUrls;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.data.domain.Sort;
+import BITAmin.BE.project.dto.ProjectListRow;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.Arrays;
 import java.util.List;
 
+@Slf4j
 @Service
 public class ProjectService {
     private final ProjectRepository projectRepository;
     private final GenericService<Project, ProjectInfoDto> service;
     private final CdnUrls cdnUrls;
+    private final S3Service s3Service;
 
-    public ProjectService(ProjectRepository projectRepository, CdnUrls cdnUrls) {
+    public ProjectService(ProjectRepository projectRepository, CdnUrls cdnUrls, S3Service s3Service) {
         this.projectRepository = projectRepository;
         this.cdnUrls = cdnUrls;
+        this.s3Service = s3Service;
         this.service = new GenericService<>(projectRepository);
     }
 
@@ -43,6 +47,28 @@ public class ProjectService {
     @CacheEvict(cacheNames = CacheConfig.PROJECT_LIST, allEntries = true)
     public void deleteProject(Long projectId){
         service.delete(projectId);
+    }
+
+    /**
+     * 프로젝트와 그 썸네일·발표 파일(S3)을 지웁니다.
+     * DB를 먼저 지우고, 파일 삭제 실패는 로그만 남깁니다(남은 파일은 화면에 안 보임).
+     */
+    @CacheEvict(cacheNames = CacheConfig.PROJECT_LIST, allEntries = true)
+    public void deleteProjectWithFiles(Long projectId) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new CustomException(ErrorCode.DB_NOT_FOUND));
+        List<String> keys = java.util.stream.Stream.of(project.getThumbnail(), project.getPpt())
+                .map(s3Service::keyOf)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        projectRepository.delete(project);
+        for (String key : keys) {
+            try {
+                s3Service.deleteObject(key);
+            } catch (Exception e) {
+                log.warn("프로젝트 파일 삭제 실패 key={} ({})", key, e.toString());
+            }
+        }
     }
     @Transactional
     @CacheEvict(cacheNames = CacheConfig.PROJECT_LIST, allEntries = true)
@@ -117,24 +143,23 @@ public class ProjectService {
     }
 
     private List<ProjectThumbnail> loadAllProjects() {
-        List<Project> projects = projectRepository.findAll(Sort.by(Sort.Direction.DESC, "projectId"));
+        List<ProjectListRow> rows = projectRepository.findListRows();
 
-        // Entity → DTO 변환
-        return projects.stream()
-                .map(project -> new ProjectThumbnail(
-                        project.getProjectId(),
-                        cdnUrls.rewrite(project.getThumbnail()),
-                        cdnUrls.rewrite(project.getPpt()),
-                        project.getTitle(),
-                        project.getCohort() == null
+        return rows.stream()
+                .map(row -> new ProjectThumbnail(
+                        row.projectId(),
+                        cdnUrls.rewrite(row.thumbnail()),
+                        cdnUrls.rewrite(row.ppt()),
+                        row.title(),
+                        row.cohort() == null
                                 ? List.of()
-                                : Arrays.stream(project.getCohort().split(","))
+                                : Arrays.stream(row.cohort().split(","))
                                 .map(String::trim)
                                 .toList(),
-                        project.getCategory(),
-                        project.getPeriod(),
-                        project.getMember(),
-                        project.getAward()
+                        row.category(),
+                        row.period(),
+                        row.member(),
+                        row.award()
                 ))
                 .toList();
     }

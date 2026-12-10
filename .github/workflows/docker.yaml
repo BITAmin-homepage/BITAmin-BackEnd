@@ -91,6 +91,7 @@ jobs:
                 sleep 30
                 free -m
                 docker stats --no-stream --format "be-app 메모리 {{.MemUsage}}" be-app
+                docker logs be-app 2>&1 | grep "DB 인덱스" || true
                 exit 0
               fi
               sleep 5

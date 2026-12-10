@@ -8,6 +8,7 @@ import lombok.*;
 import java.time.LocalDate;
 
 @Entity
+@Table(indexes = @Index(name = "idx_project_title", columnList = "title"))
 @Builder
 @Getter
 @Setter

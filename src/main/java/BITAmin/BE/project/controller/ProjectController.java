@@ -109,16 +109,23 @@ public class ProjectController {
         return name != null && name.toLowerCase().endsWith(".pdf");
     }
 
+    /**
+     * projectId로 삭제합니다. projectTitle은 이전 프론트 호환용이며, 제목이 겹치면 엉뚱한 프로젝트를 지울 수 있어 projectId를 우선합니다.
+     * (이전 코드는 "ppt/{제목}/" 폴더를 지웠지만 실제 키는 "ppt/{UUID}-파일명"이라 파일이 지워지지 않았음)
+     */
     @DeleteMapping
     public ResponseEntity<String> deleteProject(
-            @RequestParam String projectTitle) {
-        Long projectId = projectRepository.findIdByTitle(projectTitle)
-                .orElseThrow(() -> new CustomException(ErrorCode.DB_NOT_FOUND));
-        String pptPrefix = "ppt/" + projectTitle + "/";
-        String thumbPrefix = "thumbnail/" + projectTitle + "/";
-        s3Service.deleteFolder(pptPrefix);
-        s3Service.deleteFolder(thumbPrefix);
-        projectService.deleteProject(projectId);
+            @RequestParam(required = false) Long projectId,
+            @RequestParam(required = false) String projectTitle) {
+        Long id = projectId;
+        if (id == null) {
+            if (projectTitle == null || projectTitle.isBlank()) {
+                throw new CustomException(ErrorCode.DB_NOT_FOUND);
+            }
+            id = projectRepository.findIdByTitle(projectTitle)
+                    .orElseThrow(() -> new CustomException(ErrorCode.DB_NOT_FOUND));
+        }
+        projectService.deleteProjectWithFiles(id);
         return ResponseEntity.ok("프로젝트 및 연관 파일 삭제 완료");
     }
 
