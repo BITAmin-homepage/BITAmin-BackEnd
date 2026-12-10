@@ -6,4 +6,4 @@ RUN apt-get update && \
 ARG JAR_FILE=build/libs/*.jar
 COPY ${JAR_FILE} app.jar
 
-ENTRYPOINT ["java", "-Xms128m", "-Xmx256m", "-jar", "/app.jar"]
+ENTRYPOINT ["java", "-XX:InitialRAMPercentage=25", "-XX:MaxRAMPercentage=50", "-jar", "/app.jar"]

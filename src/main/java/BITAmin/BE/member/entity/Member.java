@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
+@Table(indexes = @Index(name = "idx_member_status", columnList = "status"))
 @Getter
 @Builder
 @Setter

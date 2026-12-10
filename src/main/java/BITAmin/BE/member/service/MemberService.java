@@ -4,7 +4,10 @@ import BITAmin.BE.member.enums.Status;
 import BITAmin.BE.member.repository.AgedMemberRepository;
 import BITAmin.BE.project.entity.Project;
 import BITAmin.BE.project.service.S3Service;
-import jakarta.transaction.Transactional;
+import BITAmin.BE.global.config.CacheConfig;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.transaction.annotation.Transactional;
 import BITAmin.BE.global.exception.CustomException;
 import BITAmin.BE.global.exception.ErrorCode;
 import BITAmin.BE.global.util.RedisClient;
@@ -20,7 +23,7 @@ import java.util.stream.Collectors;
 
 
 @Service
-@Transactional
+@Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class MemberService {
     private final MemberRepository memberRepository;
@@ -33,6 +36,7 @@ public class MemberService {
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
         return MemberInfoDto.fromEntity(member);
     }
+    @Cacheable(CacheConfig.MEMBER_INTRO)
     public List<MemberIntro> getMemberIntroduce() {
         List<MemberIntro> normal = memberRepository.findIntroByStatus(Status.APPROVED);
         List<MemberIntro> aged = agedMemberRepository.findAllIntro();
@@ -40,8 +44,10 @@ public class MemberService {
         List<MemberIntro> all = new ArrayList<>(normal.size() + aged.size());
         all.addAll(normal);
         all.addAll(aged);
-        return all;
+        return List.copyOf(all);
     }
+    @Transactional
+    @CacheEvict(cacheNames = CacheConfig.MEMBER_INTRO, allEntries = true)
     public void updateMember(Long memberId, UpdateMemberRequestDto dto){
         Member member = memberRepository.findByMemberId(memberId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
@@ -57,7 +63,6 @@ public class MemberService {
         member.setLink1(dto.link1());
         member.setLink2(dto.link2());
         member.setDepart(dto.depart());
-        System.out.println("member link1 확인: "+member.getLink1());
         memberRepository.save(member);
     }
     public List<MemberInfoDto> getMembersByStatus(List<Status> statusList) {
@@ -71,6 +76,8 @@ public class MemberService {
                 .map(MemberInfoDto::fromEntity)
                 .toList();
     }
+    @Transactional
+    @CacheEvict(cacheNames = CacheConfig.MEMBER_INTRO, allEntries = true)
     public void deleteMember(Long memberId){
         Member member = memberRepository.findByMemberId(memberId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
@@ -78,6 +85,7 @@ public class MemberService {
         redisClient.deleteValue("RefreshToken:"+member.getUsername());
     }
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.MEMBER_INTRO, allEntries = true)
     public void clearProfileImage(Long memberId) {
         Member member = memberRepository.findById(memberId)
                 .orElseThrow(() -> new CustomException(ErrorCode.DB_NOT_FOUND));
@@ -85,17 +93,22 @@ public class MemberService {
         memberRepository.save(member);
     }
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.MEMBER_INTRO, allEntries = true)
     public void approveMember(Long memberId) {
         Member member = memberRepository.findById(memberId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
         member.setStatusApprove();
     }
+    @Transactional
+    @CacheEvict(cacheNames = CacheConfig.MEMBER_INTRO, allEntries = true)
     public void saveProfileUrl(String url, Long memberId) {
         Member member = memberRepository.findById(memberId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
         member.setImage(url);
         memberRepository.save(member);
     }
+    @Transactional
+    @CacheEvict(cacheNames = CacheConfig.MEMBER_INTRO, allEntries = true)
     public void deleteProfile(Long memberId){
         Member member = memberRepository.findById(memberId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));

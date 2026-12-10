@@ -42,7 +42,8 @@ jobs:
             docker pull ${{ secrets.DOCKER_USERNAME }}/be-app:latest
             docker stop be-app || true
             docker rm be-app || true
-            docker run -d --name be-app -p 8080:8080 \
+            docker run -d --name be-app --restart unless-stopped -p 8080:8080 \
               -v /home/ubuntu/application.properties:/config/application.properties \
               -e SPRING_CONFIG_LOCATION=file:/config/application.properties \
+              -e SPRING_JPA_OPEN_IN_VIEW=false \
               ${{ secrets.DOCKER_USERNAME }}/be-app:latest
