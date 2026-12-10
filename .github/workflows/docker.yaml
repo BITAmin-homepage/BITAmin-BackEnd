@@ -57,6 +57,14 @@ jobs:
             fi
             free -m
 
+            # 디스크 정리: 실행 중인 컨테이너가 쓰지 않는 이미지·빌드 캐시·오래된 로그 삭제
+            # (2026-12-10 디스크가 꽉 차 이미지 pull이 실패함)
+            df -h /
+            docker image prune -af
+            docker builder prune -af || true
+            sudo journalctl --vacuum-size=100M || true
+            df -h /
+
             docker pull ${{ secrets.DOCKER_USERNAME }}/be-app:latest
             docker stop be-app || true
             docker rm be-app || true
@@ -68,7 +76,7 @@ jobs:
               -e SPRING_JPA_OPEN_IN_VIEW=false \
               ${{ secrets.DOCKER_USERNAME }}/be-app:latest
 
-            # 사용하지 않는 이전 이미지 정리(디스크 부족 방지)
+            # 새 이미지로 바뀌며 생긴 이전 이미지 정리
             docker image prune -f
 
             # 헬스체크: 앱이 실제로 응답할 때까지 최대 6분 대기(t3.nano에서 기동에 약 4분), 실패하면 배포 실패로 표시
