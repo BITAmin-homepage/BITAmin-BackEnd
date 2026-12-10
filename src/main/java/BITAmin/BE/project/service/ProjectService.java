@@ -10,7 +10,10 @@ import BITAmin.BE.project.dto.ProjectThumbnail;
 import BITAmin.BE.project.entity.Project;
 import BITAmin.BE.project.enums.Award;
 import BITAmin.BE.project.repository.ProjectRepository;
-import jakarta.transaction.Transactional;
+import BITAmin.BE.global.config.CacheConfig;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
@@ -27,36 +30,41 @@ public class ProjectService {
         this.service = new GenericService<>(projectRepository);
     }
 
+    @CacheEvict(cacheNames = CacheConfig.PROJECT_LIST, allEntries = true)
     public ProjectInfoDto uploadFileInfo(ProjectInfoDto dto){
         Project projectInfo = dto.toEntity(dto);
         ProjectInfoDto savedDto = service.save(projectInfo);
         return savedDto;
     }
+    @CacheEvict(cacheNames = CacheConfig.PROJECT_LIST, allEntries = true)
     public void deleteProject(Long projectId){
         service.delete(projectId);
     }
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.PROJECT_LIST, allEntries = true)
     public ProjectInfoDto updateProject(Long projectId, ProjectInfoDto dto){
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new CustomException(ErrorCode.DB_NOT_FOUND));
         service.update(projectId, dto);
         return ProjectInfoDto.fromEntity(project);
     }
+    @Transactional(readOnly = true)
     public ProjectDetail getCertainProject(Long projectId){
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new CustomException(ErrorCode.DB_NOT_FOUND));
         return ProjectDetail.fromEntity(project);
     }
+    @Transactional(readOnly = true)
     public ProjectPpt getProjectPpt(Long projectId){
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new CustomException(ErrorCode.DB_NOT_FOUND));
         return new ProjectPpt(project.getPpt());
     }
+    @Transactional
+    @CacheEvict(cacheNames = CacheConfig.PROJECT_LIST, allEntries = true)
     public void saveUrl(String type, String url, Long projectId) {
-        System.out.println(">> [uploadFile] type=" + type + ", projectId=" + projectId);
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new CustomException(ErrorCode.DB_NOT_FOUND));
-        System.out.println("[saveUrl] type = " + type);
         // MIME 타입도 처리
         if (type.startsWith("thumbnail")) {
             project.setThumbnail(url);
@@ -73,6 +81,8 @@ public class ProjectService {
 
         projectRepository.save(project);
     }
+    @Transactional(readOnly = true)
+    @Cacheable(CacheConfig.PROJECT_LIST)
     public List<ProjectThumbnail> getAllProjects() {
         List<Project> projects = projectRepository.findAll(Sort.by(Sort.Direction.DESC, "projectId"));
 
