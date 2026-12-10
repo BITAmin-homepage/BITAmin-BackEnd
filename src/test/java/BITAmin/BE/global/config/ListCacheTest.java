@@ -46,7 +46,7 @@ class ListCacheTest {
         when(memberRepository.findIntroByStatus(Status.APPROVED))
                 .thenReturn(List.of(new MemberIntro(15L, "a", null, null, null, null)));
         when(agedMemberRepository.findAllIntro()).thenReturn(List.of());
-        when(projectRepository.findAll(any(Sort.class))).thenReturn(List.of(Project.builder().projectId(1L).title("p").build()));
+        when(projectRepository.findListRows()).thenReturn(List.of(new BITAmin.BE.project.dto.ProjectListRow(1L, null, null, "p", "15기, 16기", null, null, null, null)));
     }
 
     @Test
@@ -66,13 +66,13 @@ class ListCacheTest {
     void projectList_isCached_andEvictedOnSaveUrl() {
         projectService.getAllProjects();
         projectService.getAllProjects();
-        verify(projectRepository, times(1)).findAll(any(Sort.class));
+        verify(projectRepository, times(1)).findListRows();
 
         when(projectRepository.findById(1L)).thenReturn(Optional.of(new Project()));
         projectService.saveUrl("thumbnail", "https://x/y.png", 1L);
 
         projectService.getAllProjects();
-        verify(projectRepository, times(2)).findAll(any(Sort.class));
+        verify(projectRepository, times(2)).findListRows();
     }
 
     @Test
@@ -85,6 +85,6 @@ class ListCacheTest {
         projectService.getAllProjects();
 
         verify(memberRepository, never()).findIntroByStatus(any());
-        verify(projectRepository, never()).findAll(any(Sort.class));
+        verify(projectRepository, never()).findListRows();
     }
 }
