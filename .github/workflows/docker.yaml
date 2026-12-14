@@ -3,6 +3,15 @@ name: Docker Build & Push
 on:
   push:
     branches: ["main"]
+  # 롤백: Actions 탭 → Run workflow → 되돌릴 커밋 SHA 입력 → 빌드 없이 그 이미지로 재배포
+  workflow_dispatch:
+    inputs:
+      rollback_tag:
+        description: "재배포할 이미지 태그(이전 커밋 SHA 전체)"
+        required: true
+
+env:
+  IMAGE_TAG: ${{ github.event.inputs.rollback_tag || github.sha }}
 
 jobs:
   docker:
@@ -10,26 +19,44 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 입력값이 서버 명령에 들어가므로 커밋 SHA 형식만 허용
+      - name: Validate rollback tag
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ github.event.inputs.rollback_tag }}
+        run: |
+          [[ "$TAG" =~ ^[0-9a-f]{40}$ ]] || { echo "rollback_tag는 커밋 SHA 40자리여야 함"; exit 1; }
+
       - name: Set up JDK 17
+        if: github.event_name == 'push'
         uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Build JAR
-        run: ./gradlew clean build -x test
+      # 테스트 실패 시 이미지 빌드·배포 중단
+      - name: Build JAR & Test
+        if: github.event_name == 'push'
+        run: |
+          chmod +x ./gradlew
+          ./gradlew clean build
       - name: Login to DockerHub
+        if: github.event_name == 'push'
         uses: docker/login-action@v2
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
+      # 커밋 SHA 태그를 함께 남겨 이전 버전으로 되돌릴 수 있게 함
       - name: Build & Push Docker image
+        if: github.event_name == 'push'
         uses: docker/build-push-action@v4
         with:
           context: .
           push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/be-app:latest
+          tags: |
+            ${{ secrets.DOCKER_USERNAME }}/be-app:latest
+            ${{ secrets.DOCKER_USERNAME }}/be-app:${{ env.IMAGE_TAG }}
         timeout-minutes: 30
 
       - name: Deploy to EC2
@@ -58,7 +85,7 @@ jobs:
             docker builder prune -af > /dev/null 2>&1 || true
             sudo journalctl --vacuum-size=100M > /dev/null 2>&1 || true
 
-            docker pull ${{ secrets.DOCKER_USERNAME }}/be-app:latest
+            docker pull ${{ secrets.DOCKER_USERNAME }}/be-app:${{ env.IMAGE_TAG }}
             docker stop be-app || true
             docker rm be-app || true
             # 메모리 제한: 앱이 넘치면 서버 대신 컨테이너만 종료되고 --restart로 다시 뜸
@@ -72,7 +99,7 @@ jobs:
               -e SERVER_TOMCAT_THREADS_MIN_SPARE=2 \
               -e SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5 \
               -e SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE=1 \
-              ${{ secrets.DOCKER_USERNAME }}/be-app:latest
+              ${{ secrets.DOCKER_USERNAME }}/be-app:${{ env.IMAGE_TAG }}
 
             # 새 이미지로 바뀌며 생긴 이전 이미지 정리
             docker image prune -f > /dev/null
@@ -80,7 +107,7 @@ jobs:
             # 헬스체크: 앱이 실제로 응답할 때까지 최대 6분 대기, 실패하면 배포 실패로 표시
             for i in $(seq 1 72); do
               if curl -fs -o /dev/null --max-time 5 http://localhost:8080/api/members/all; then
-                echo "배포 확인: 앱 응답 정상"
+                echo "배포 확인: 앱 응답 정상 (이미지 ${{ env.IMAGE_TAG }})"
                 docker logs be-app 2>&1 | grep -o "DB 인덱스 .*" || true
                 exit 0
               fi
