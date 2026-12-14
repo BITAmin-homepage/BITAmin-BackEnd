@@ -24,6 +24,7 @@ public class MemberController {
 
 
     @GetMapping("/{memberId}")
+    @PreAuthorize("hasRole('ADMIN') or @memberAccess.isSelf(#memberId)")
     public ResponseEntity<ApiResponse<MemberInfoDto>> memberInfo(@PathVariable Long memberId){
         MemberInfoDto dto = memberService.getMemberInfo(memberId);
         return ResponseEntity.ok(ApiResponse.success("회원 정보 조회 성공", dto));
@@ -48,12 +49,14 @@ public class MemberController {
     }
 
     @PutMapping("/status/{memberId}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<String>> memberStatus(@PathVariable Long memberId){
         memberService.approveMember(memberId);
         return ResponseEntity
                 .ok(ApiResponse.success("멤버 승인 완료", null));
     }
     @PutMapping("/update/{memberId}")
+    @PreAuthorize("hasRole('ADMIN') or @memberAccess.isSelf(#memberId)")
     public ResponseEntity<ApiResponse<String>> updateMember(@PathVariable Long memberId, @RequestBody UpdateMemberRequestDto dto) {
         memberService.updateMember(memberId, dto);
         return ResponseEntity
@@ -69,6 +72,7 @@ public class MemberController {
     }
 
     @PostMapping("/upload/profile")
+    @PreAuthorize("hasRole('ADMIN') or @memberAccess.isSelf(#memberId)")
     public ResponseEntity<ApiResponse<String>> uploadProfile(
             @RequestParam("file") MultipartFile file,
             @RequestParam("memberId") Long memberId
@@ -79,6 +83,7 @@ public class MemberController {
         return ResponseEntity.ok(ApiResponse.success("프로필 사진 저장 완료", url));
     }
     @DeleteMapping
+    @PreAuthorize("hasRole('ADMIN') or @memberAccess.isSelf(#memberId)")
     public ResponseEntity<String> deleteProfile(
             @RequestParam Long memberId) {
         String profilePrefix = "profile/" + memberId + "/";

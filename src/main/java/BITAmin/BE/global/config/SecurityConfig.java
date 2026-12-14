@@ -4,6 +4,8 @@ import BITAmin.BE.global.security.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -14,6 +16,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity // @PreAuthorize 활성화
 @RequiredArgsConstructor
 public class SecurityConfig {
 
@@ -25,15 +28,16 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // 브라우저 직접 업로드용 주소 발급·완료 처리는 로그인한 사용자만
-                        .requestMatchers("/api/project/upload-url", "/api/project/upload-complete").authenticated()
-                        .requestMatchers("/api/auth/register","/api/auth/login", "/api/members/all",
-                        "/api/project/**",
-                        "/swagger-ui/**",
-                        "/swagger-resources/**",
-                        "/v3/api-docs/**",
-                        "/webjars/**"
+                        .requestMatchers("/api/auth/register", "/api/auth/login",
+                                "/swagger-ui/**",
+                                "/swagger-resources/**",
+                                "/v3/api-docs/**",
+                                "/webjars/**"
                         ).permitAll()
+                        // 공개 조회: 멤버 소개, 프로젝트 목록·상세
+                        .requestMatchers(HttpMethod.GET, "/api/members/all", "/api/project/**").permitAll()
+                        // 프로젝트 등록·수정·삭제·파일 업로드는 운영진만
+                        .requestMatchers("/api/project/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
