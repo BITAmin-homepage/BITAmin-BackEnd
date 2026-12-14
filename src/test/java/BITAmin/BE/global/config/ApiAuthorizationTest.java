@@ -4,7 +4,9 @@ import BITAmin.BE.global.exception.GlobalExceptionHandler;
 import BITAmin.BE.global.security.CustomUserDetailsService;
 import BITAmin.BE.global.security.JwtAuthenticationFilter;
 import BITAmin.BE.global.security.JwtProvider;
+import BITAmin.BE.global.security.JwtAuthenticationEntryPoint;
 import BITAmin.BE.global.security.MemberAccess;
+import BITAmin.BE.global.security.TokenBlacklist;
 import BITAmin.BE.member.controller.MemberController;
 import BITAmin.BE.member.entity.Member;
 import BITAmin.BE.member.repository.MemberRepository;
@@ -33,13 +35,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** #28: 프로젝트 쓰기는 ADMIN만, 회원 승인·삭제는 ADMIN만, 회원 정보 수정은 본인 또는 ADMIN만 */
 @WebMvcTest({ProjectController.class, MemberController.class})
-@Import({SecurityConfig.class, JwtAuthenticationFilter.class, GlobalExceptionHandler.class, MemberAccess.class})
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class, GlobalExceptionHandler.class, MemberAccess.class,
+        JwtAuthenticationEntryPoint.class})
 class ApiAuthorizationTest {
     private static final String ME = "me@bitamin.kr";
 
     @Autowired MockMvc mvc;
     @MockBean JwtProvider jwtProvider;
     @MockBean CustomUserDetailsService uds;
+    @MockBean TokenBlacklist tokenBlacklist;
     @MockBean MemberRepository memberRepository;
     @MockBean MemberService memberService;
     @MockBean S3Service s3; @MockBean ProjectService ps; @MockBean ProjectRepository pr;
@@ -57,13 +61,13 @@ class ApiAuthorizationTest {
     void anonymous_canReadProjects_butCannotWrite() throws Exception {
         mvc.perform(get("/api/project/all")).andExpect(status().isOk());
         mvc.perform(post("/api/project/uploadInfo").contentType("application/json").content("{}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
         mvc.perform(put("/api/project/1").contentType("application/json").content("{}"))
-                .andExpect(status().isForbidden());
-        mvc.perform(delete("/api/project").param("projectId", "1")).andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/project").param("projectId", "1")).andExpect(status().isUnauthorized());
         mvc.perform(multipart("/api/project/upload").file(new MockMultipartFile("file", new byte[1]))
                         .param("type", "thumbnail").param("projectId", "1"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
         verifyNoInteractions(s3);
         verify(ps, never()).deleteProjectWithFiles(any());
     }
@@ -88,7 +92,7 @@ class ApiAuthorizationTest {
 
     @Test
     void anonymous_cannotApproveMember() throws Exception {
-        mvc.perform(put("/api/members/status/2")).andExpect(status().isForbidden());
+        mvc.perform(put("/api/members/status/2")).andExpect(status().isUnauthorized());
         verify(memberService, never()).approveMember(any());
     }
 
