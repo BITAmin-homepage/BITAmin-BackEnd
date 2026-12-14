@@ -3,9 +3,9 @@ package BITAmin.BE.project.controller;
 import BITAmin.BE.global.exception.CustomException;
 import BITAmin.BE.global.exception.ErrorCode;
 import BITAmin.BE.global.exception.GlobalExceptionHandler;
-import BITAmin.BE.project.repository.ProjectRepository;
 import BITAmin.BE.project.service.DirectUploadService;
 import BITAmin.BE.project.service.PdfGhostscriptService;
+import BITAmin.BE.project.service.ProjectFileUploadService;
 import BITAmin.BE.project.service.ProjectService;
 import BITAmin.BE.project.service.S3Service;
 import org.junit.jupiter.api.Test;
@@ -27,9 +27,9 @@ class ProjectControllerUploadTest {
     private final S3Service s3 = mock(S3Service.class);
     private final ProjectService projectService = mock(ProjectService.class);
     private final PdfGhostscriptService gs = mock(PdfGhostscriptService.class);
-    private final ProjectRepository projectRepository = mock(ProjectRepository.class);
     private final MockMvc mvc = MockMvcBuilders
-            .standaloneSetup(new ProjectController(s3, projectService, projectRepository, gs,
+            .standaloneSetup(new ProjectController(projectService,
+                    new ProjectFileUploadService(s3, projectService, gs),
                     mock(DirectUploadService.class)))
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
@@ -80,16 +80,8 @@ class ProjectControllerUploadTest {
     }
 
     @Test
-    void delete_byProjectId_skipsTitleLookup() throws Exception {
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/project").param("projectId", "5"))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
-        verify(projectService).deleteProjectWithFiles(5L);
-        verify(projectRepository, never()).findIdByTitle(any());
-    }
-
-    @Test
-    void delete_byTitle_stillWorksForOldFrontend() throws Exception {
-        when(projectRepository.findIdByTitle("t")).thenReturn(java.util.Optional.of(9L));
+    void delete_resolvesIdThenDeletes() throws Exception {
+        when(projectService.resolveProjectId(null, "t")).thenReturn(9L);
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/project").param("projectTitle", "t"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
         verify(projectService).deleteProjectWithFiles(9L);

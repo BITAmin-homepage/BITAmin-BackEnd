@@ -6,7 +6,7 @@ plugins {
 
 group = 'BITAmin'
 version = '0.0.1-SNAPSHOT'
-description = 'Demo project for Spring Boot'
+description = 'BITAmin 홈페이지 백엔드(회원·프로젝트 API)'
 
 java {
 	toolchain {

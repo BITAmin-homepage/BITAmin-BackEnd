@@ -7,7 +7,7 @@ import BITAmin.BE.global.security.TokenBlacklist;
 import BITAmin.BE.global.util.RedisClient;
 import BITAmin.BE.member.dto.auth.LoginRequestDto;
 import BITAmin.BE.member.dto.auth.LoginResult;
-import BITAmin.BE.member.dto.auth.SignupReqeustDto;
+import BITAmin.BE.member.dto.auth.SignupRequestDto;
 import BITAmin.BE.member.dto.auth.TokenPair;
 import BITAmin.BE.member.dto.auth.UserResponseDto;
 import BITAmin.BE.member.entity.Member;
@@ -47,7 +47,7 @@ public class AuthService {
      * DB에 User 정보 저장 + token 발급
      * @param dto
      */
-    public void signup(SignupReqeustDto dto){
+    public void signup(SignupRequestDto dto){
         String encodedPassword = passwordEncoder.encode(dto.password());
         Member member=dto.toEntity(encodedPassword);
         member.setStatusPending();
