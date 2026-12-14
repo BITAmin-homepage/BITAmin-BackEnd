@@ -14,12 +14,11 @@ import BITAmin.BE.member.entity.Member;
 import BITAmin.BE.member.enums.Status;
 import BITAmin.BE.member.repository.MemberRepository;
 import io.jsonwebtoken.Claims;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
 
@@ -36,6 +35,14 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final MemberRepository memberRepository;
 
+    /** 없는 아이디로 로그인할 때 비교할 해시. 실제 인코더로 만들어야 비교 시간이 같아진다 */
+    private String dummyHash;
+
+    @PostConstruct
+    void initDummyHash() {
+        dummyHash = passwordEncoder.encode("dummy-password-for-timing");
+    }
+
     /**
      * DB에 User 정보 저장 + token 발급
      * @param dto
@@ -48,15 +55,21 @@ public class AuthService {
     }
 
     /**
-     * status(pending, approved)확인, pw 일치 확인
+     * 비밀번호 확인 → 승인 상태 확인 순서.
+     * 아이디 없음·비밀번호 틀림은 같은 오류(INVALID_CREDENTIALS)로 응답해 가입 여부가 드러나지 않게 한다.
+     * 승인 상태는 비밀번호가 맞은 뒤에만 알려준다.
      */
     public LoginResult login(LoginRequestDto dto){
-        Member member = memberRepository.findByUsername(dto.username())
-                .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
-        validateMember(member);
-        if(!passwordEncoder.matches(dto.password(), member.getPassword())){
-            throw new CustomException(ErrorCode.INVALID_PASSWORD);
+        Member member = memberRepository.findByUsername(dto.username()).orElse(null);
+        if (member == null) {
+            // 아이디가 없을 때도 비밀번호 비교 시간만큼 걸리게 해 응답 시간으로 가입 여부를 알 수 없게 한다
+            passwordEncoder.matches(dto.password(), dummyHash);
+            throw new CustomException(ErrorCode.INVALID_CREDENTIALS);
         }
+        if (!passwordEncoder.matches(dto.password(), member.getPassword())) {
+            throw new CustomException(ErrorCode.INVALID_CREDENTIALS);
+        }
+        validateMember(member);
         TokenPair tokens = issueTokens(member);
         return new LoginResult(UserResponseDto.from(member, tokens.accessToken()), tokens.refreshToken());
     }
@@ -115,8 +128,7 @@ public class AuthService {
             throw new CustomException(ErrorCode.UNAPPROVED_USER);
         }
         if(status!=Status.APPROVED){
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN, "승인되지 않은 사용자입니다. (status="+status+")");
+            throw new CustomException(ErrorCode.REJECTED_USER);
         }
     }
 
