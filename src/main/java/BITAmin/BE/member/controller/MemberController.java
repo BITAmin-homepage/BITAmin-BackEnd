@@ -31,10 +31,7 @@ public class MemberController {
     }
     @GetMapping("/all")
     public ResponseEntity<ApiResponse<List<MemberIntro>>> memberIntroduce(){
-        long t0 = System.nanoTime();
         List<MemberIntro> dto = memberService.getMemberIntroduce();
-        long t1 = System.nanoTime();
-        log.info("members/all serviceTimeMs={}", (t1 - t0) / 1_000_000);
         return ResponseEntity.ok(ApiResponse.success("모든 회원 정보 조회 성공", dto));
     }
 

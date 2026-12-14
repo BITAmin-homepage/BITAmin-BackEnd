@@ -11,8 +11,9 @@ public enum ErrorCode {
     NOT_FOUND(HttpStatus.NOT_FOUND, 402, "해당 사용자를 찾을 수 없습니다."),
     FORBIDDEN(HttpStatus.FORBIDDEN, 403, "권한이 없습니다."),
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, 404, "리소스를 찾을 수 없습니다."),
-    INVALID_PASSWORD(HttpStatus.UNAUTHORIZED, 405, "비밀번호가 올바르지 않습니다."),
     UNAPPROVED_USER(HttpStatus.UNAUTHORIZED, 406, "승인되지 않은 사용자입니다."),
+    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, 407, "아이디 또는 비밀번호가 올바르지 않습니다."),
+    REJECTED_USER(HttpStatus.FORBIDDEN, 408, "가입이 거절된 계정입니다."),
 
     INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, 500, "서버 에러입니다."),
     TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, 501, "만료된 토큰입니다."),

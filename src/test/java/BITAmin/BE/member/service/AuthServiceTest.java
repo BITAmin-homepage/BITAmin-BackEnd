@@ -59,12 +59,37 @@ class AuthServiceTest {
         memberRepository = mock(MemberRepository.class);
         passwordEncoder = mock(PasswordEncoder.class);
         authService = new AuthService(jwtProvider, redisClient, blacklist, passwordEncoder, memberRepository);
+        when(passwordEncoder.encode(anyString())).thenReturn("dummy-hash");
+        authService.initDummyHash();
 
         member = Member.builder().memberId(1L).email(EMAIL).username("minji").password("enc")
                 .role(Role.MEMBER).status(Status.APPROVED).build();
         when(memberRepository.findByUsername("minji")).thenReturn(Optional.of(member));
         when(memberRepository.findByEmail(EMAIL)).thenReturn(Optional.of(member));
         when(passwordEncoder.matches("pw", "enc")).thenReturn(true);
+    }
+
+    @Test
+    void unknownUsername_andWrongPassword_getSameError() {
+        assertThatThrownBy(() -> authService.login(new LoginRequestDto("nobody", "pw")))
+                .extracting(e -> ((CustomException) e).getErrorCode()).isEqualTo(ErrorCode.INVALID_CREDENTIALS);
+        assertThatThrownBy(() -> authService.login(new LoginRequestDto("minji", "wrong")))
+                .extracting(e -> ((CustomException) e).getErrorCode()).isEqualTo(ErrorCode.INVALID_CREDENTIALS);
+        // 없는 아이디도 비밀번호 비교를 한 번 수행(응답 시간 차이 방지)
+        verify(passwordEncoder).matches("pw", "dummy-hash");
+    }
+
+    @Test
+    void approvalStatus_isRevealedOnlyAfterCorrectPassword() {
+        member.setStatus(Status.PENDING);
+        assertThatThrownBy(() -> authService.login(new LoginRequestDto("minji", "wrong")))
+                .extracting(e -> ((CustomException) e).getErrorCode()).isEqualTo(ErrorCode.INVALID_CREDENTIALS);
+        assertThatThrownBy(() -> authService.login(new LoginRequestDto("minji", "pw")))
+                .extracting(e -> ((CustomException) e).getErrorCode()).isEqualTo(ErrorCode.UNAPPROVED_USER);
+
+        member.setStatus(Status.REJECTED);
+        assertThatThrownBy(() -> authService.login(new LoginRequestDto("minji", "pw")))
+                .extracting(e -> ((CustomException) e).getErrorCode()).isEqualTo(ErrorCode.REJECTED_USER);
     }
 
     @Test
