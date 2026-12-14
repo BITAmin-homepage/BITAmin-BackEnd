@@ -1,0 +1,26 @@
+# 테스트 전용 설정. 실제 설정(application.properties)은 서버에만 있고 git에 없음.
+# 외부 서비스(AWS·Redis)는 가짜 값 → 앱 구동 확인용이며 실제 접속하지 않음
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb;MODE=MySQL;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  redis:
+    host: localhost
+    port: 6379
+
+jwt:
+  secret: test-secret-test-secret-test-secret-1234
+
+cloud:
+  aws:
+    credentials:
+      access-key: test
+      secret-key: test
+    region:
+      static: ap-northeast-2
+    s3:
+      bucket: test-bucket
