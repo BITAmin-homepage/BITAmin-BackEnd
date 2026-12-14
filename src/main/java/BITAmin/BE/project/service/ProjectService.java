@@ -53,6 +53,20 @@ public class ProjectService {
      * 프로젝트와 그 썸네일·발표 파일(S3)을 지웁니다.
      * DB를 먼저 지우고, 파일 삭제 실패는 로그만 남깁니다(남은 파일은 화면에 안 보임).
      */
+    /**
+     * 삭제 대상 id 결정. projectTitle은 이전 프론트 호환용이며, 제목이 겹치면 엉뚱한 프로젝트를 지울 수 있어 projectId 우선.
+     */
+    public Long resolveProjectId(Long projectId, String projectTitle) {
+        if (projectId != null) {
+            return projectId;
+        }
+        if (projectTitle == null || projectTitle.isBlank()) {
+            throw new CustomException(ErrorCode.DB_NOT_FOUND);
+        }
+        return projectRepository.findIdByTitle(projectTitle)
+                .orElseThrow(() -> new CustomException(ErrorCode.DB_NOT_FOUND));
+    }
+
     @CacheEvict(cacheNames = CacheConfig.PROJECT_LIST, allEntries = true)
     public void deleteProjectWithFiles(Long projectId) {
         Project project = projectRepository.findById(projectId)

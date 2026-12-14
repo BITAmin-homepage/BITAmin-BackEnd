@@ -4,7 +4,7 @@ import BITAmin.BE.member.enums.Role;
 import lombok.Getter;
 
 
-public record SignupReqeustDto(
+public record SignupRequestDto(
         String name,
         String gender,
         String birthDate,

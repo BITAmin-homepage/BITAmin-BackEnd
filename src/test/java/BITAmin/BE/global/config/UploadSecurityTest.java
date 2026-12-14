@@ -35,6 +35,7 @@ class UploadSecurityTest {
     @MockBean TokenBlacklist tokenBlacklist;
     @MockBean S3Service s3; @MockBean ProjectService ps; @MockBean ProjectRepository pr;
     @MockBean PdfGhostscriptService gs; @MockBean DirectUploadService dus;
+    @MockBean ProjectFileUploadService pfus;
 
     @Test
     void anonymous_isRejected() throws Exception {

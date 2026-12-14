@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 class ProjectDeleteTest {
@@ -51,5 +52,18 @@ class ProjectDeleteTest {
         when(repo.findById(7L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.deleteProjectWithFiles(7L)).isInstanceOf(CustomException.class);
         verify(repo, never()).delete(any(Project.class));
+    }
+
+    @Test
+    void resolveProjectId_prefersIdOverTitle() {
+        org.assertj.core.api.Assertions.assertThat(service.resolveProjectId(5L, "t")).isEqualTo(5L);
+        verify(repo, never()).findIdByTitle(any());
+    }
+
+    @Test
+    void resolveProjectId_byTitle_stillWorksForOldFrontend() {
+        when(repo.findIdByTitle("t")).thenReturn(Optional.of(9L));
+        org.assertj.core.api.Assertions.assertThat(service.resolveProjectId(null, "t")).isEqualTo(9L);
+        assertThatThrownBy(() -> service.resolveProjectId(null, " ")).isInstanceOf(CustomException.class);
     }
 }

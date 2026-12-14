@@ -48,11 +48,13 @@ class ApiAuthorizationTest {
     @MockBean MemberService memberService;
     @MockBean S3Service s3; @MockBean ProjectService ps; @MockBean ProjectRepository pr;
     @MockBean PdfGhostscriptService gs; @MockBean DirectUploadService dus;
+    @MockBean ProjectFileUploadService pfus;
 
     @BeforeEach
     void setUp() {
         when(memberRepository.findByEmail(ME)).thenReturn(Optional.of(Member.builder().memberId(1L).email(ME).build()));
         when(ps.getAllProjects()).thenReturn(List.of());
+        when(ps.resolveProjectId(any(), any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     // ---- 프로젝트 ----

@@ -6,7 +6,7 @@ import BITAmin.BE.global.security.JwtProvider;
 import BITAmin.BE.member.dto.auth.LoginRequestDto;
 import BITAmin.BE.member.dto.auth.LoginResult;
 import BITAmin.BE.member.dto.auth.ReissueResponseDto;
-import BITAmin.BE.member.dto.auth.SignupReqeustDto;
+import BITAmin.BE.member.dto.auth.SignupRequestDto;
 import BITAmin.BE.member.dto.auth.TokenPair;
 import BITAmin.BE.member.dto.auth.UserResponseDto;
 import BITAmin.BE.member.service.AuthService;
@@ -40,7 +40,7 @@ public class AuthController {
     private boolean cookieSecure;
 
     @PostMapping("/register")
-    public ResponseEntity<String> signUp(@RequestBody SignupReqeustDto dto){
+    public ResponseEntity<String> signUp(@RequestBody SignupRequestDto dto){
         authService.signup(dto);
         return ResponseEntity.status(HttpStatus.CREATED).body("회원가입이 완료되었습니다.");
     }
