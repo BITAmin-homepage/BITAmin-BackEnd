@@ -43,8 +43,16 @@ class UploadSecurityTest {
     }
 
     @Test
-    @WithMockUser
-    void loggedIn_reachesService() throws Exception {
+    @WithMockUser(roles = "MEMBER")
+    void member_isForbidden() throws Exception {
+        mvc.perform(post("/api/project/upload-url").contentType("application/json").content("{}"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(dus);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void admin_reachesService() throws Exception {
         when(dus.createUploadUrl(any())).thenThrow(new CustomException(ErrorCode.INVALID_UPLOAD_REQUEST));
         mvc.perform(post("/api/project/upload-url").contentType("application/json")
                         .content("{\"projectId\":1,\"type\":\"ppt\",\"fileName\":\"a.pdf\",\"contentType\":\"application/pdf\",\"size\":10}"))
