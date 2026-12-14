@@ -18,7 +18,7 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity
                 .status(errorCode.getHttpStatus())   // ← ★ 여기 중요!
-                .body(ApiResponse.fail(errorCode.getMessage()));
+                .body(ApiResponse.fail(errorCode.getMessage(), errorCode.getCode()));
     }
 
     @ExceptionHandler(ResponseStatusException.class)

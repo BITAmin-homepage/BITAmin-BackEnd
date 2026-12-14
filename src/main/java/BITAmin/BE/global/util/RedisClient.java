@@ -13,19 +13,26 @@ import java.time.Duration;
 public class RedisClient {
     private final RedisTemplate<String, Object> redisTemplate;
 
+    /** timeout 단위: 분 */
     public void setValue(String key, String value, Long timeout) {
-        ValueOperations<String, Object> values = redisTemplate.opsForValue();
-        values.set(key, value, Duration.ofMinutes(timeout));
+        setValue(key, value, Duration.ofMinutes(timeout));
     }
+
+    public void setValue(String key, String value, Duration ttl) {
+        ValueOperations<String, Object> values = redisTemplate.opsForValue();
+        values.set(key, value, ttl);
+    }
+
     public void deleteValue(String key) {
         redisTemplate.delete(key);
     }
 
+    public boolean hasKey(String key) {
+        return Boolean.TRUE.equals(redisTemplate.hasKey(key));
+    }
+
     public String getValue(String key) {
-        ValueOperations<String, Object> values = redisTemplate.opsForValue();
-        if (values.get(key) == null) {
-            return "";
-        }
-        return values.get(key).toString();
+        Object value = redisTemplate.opsForValue().get(key);
+        return value == null ? "" : value.toString();
     }
 }

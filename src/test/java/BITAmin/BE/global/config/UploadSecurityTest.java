@@ -4,6 +4,8 @@ import BITAmin.BE.global.exception.GlobalExceptionHandler;
 import BITAmin.BE.global.security.CustomUserDetailsService;
 import BITAmin.BE.global.security.JwtAuthenticationFilter;
 import BITAmin.BE.global.security.JwtProvider;
+import BITAmin.BE.global.security.JwtAuthenticationEntryPoint;
+import BITAmin.BE.global.security.TokenBlacklist;
 import BITAmin.BE.project.controller.ProjectController;
 import BITAmin.BE.project.repository.ProjectRepository;
 import BITAmin.BE.project.service.*;
@@ -25,20 +27,21 @@ import BITAmin.BE.global.exception.CustomException;
 import BITAmin.BE.global.exception.ErrorCode;
 
 @WebMvcTest(ProjectController.class)
-@Import({SecurityConfig.class, JwtAuthenticationFilter.class, GlobalExceptionHandler.class})
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtAuthenticationEntryPoint.class, GlobalExceptionHandler.class})
 class UploadSecurityTest {
     @Autowired MockMvc mvc;
     @MockBean JwtProvider jwtProvider;
     @MockBean CustomUserDetailsService uds;
+    @MockBean TokenBlacklist tokenBlacklist;
     @MockBean S3Service s3; @MockBean ProjectService ps; @MockBean ProjectRepository pr;
     @MockBean PdfGhostscriptService gs; @MockBean DirectUploadService dus;
 
     @Test
     void anonymous_isRejected() throws Exception {
         mvc.perform(post("/api/project/upload-url").contentType("application/json").content("{}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/project/upload-complete").contentType("application/json").content("{}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
         verifyNoInteractions(dus);
     }
 
