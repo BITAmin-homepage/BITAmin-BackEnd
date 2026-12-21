@@ -35,7 +35,9 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-resources/**",
                                 "/v3/api-docs/**",
-                                "/webjars/**"
+                                "/webjars/**",
+                                // 필터·컨트롤러 밖에서 난 예외가 원래 상태코드 대신 401로 바뀌지 않게
+                                "/error"
                         ).permitAll()
                         // 공개 조회: 멤버 소개, 프로젝트 목록·상세
                         .requestMatchers(HttpMethod.GET, "/api/members/all", "/api/project/**").permitAll()
