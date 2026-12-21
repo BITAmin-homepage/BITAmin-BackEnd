@@ -90,6 +90,22 @@ class ApiAuthorizationTest {
         verify(ps).deleteProjectWithFiles(1L);
     }
 
+    /** Redis가 죽어도 블랙리스트 확인만 건너뛰고, 서명·만료가 유효한 토큰은 그대로 통과 */
+    @Test
+    void redisDown_validTokenStillAuthenticates() throws Exception {
+        io.jsonwebtoken.Claims claims = org.mockito.Mockito.mock(io.jsonwebtoken.Claims.class);
+        when(claims.getSubject()).thenReturn(ME);
+        when(jwtProvider.extractAccessToken(any())).thenReturn("access");
+        when(jwtProvider.validateAccessToken("access")).thenReturn(claims);
+        when(tokenBlacklist.contains("access"))
+                .thenThrow(new org.springframework.data.redis.RedisConnectionFailureException("Unable to connect to Redis"));
+        when(uds.loadUserByUsername(ME)).thenReturn(org.springframework.security.core.userdetails.User
+                .withUsername(ME).password("x").roles("ADMIN").build());
+
+        mvc.perform(delete("/api/project").param("projectId", "1")).andExpect(status().isOk());
+        verify(ps).deleteProjectWithFiles(1L);
+    }
+
     // ---- 회원 관리(ADMIN) ----
 
     @Test
